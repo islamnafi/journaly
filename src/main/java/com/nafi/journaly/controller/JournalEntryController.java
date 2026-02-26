@@ -44,4 +44,15 @@ public class JournalEntryController {
         journalEntryService.deleteEntryById(id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<JournalEntry> updateEntry(@PathVariable Long id, @RequestBody JournalEntry newEntry) {
+        JournalEntry updatedEntry = journalEntryService.updateEntry(id, newEntry);
+
+        if (updatedEntry != null) {
+            return new ResponseEntity<>(updatedEntry, HttpStatus.OK);
+        } else {
+            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+        }
+    }
 }

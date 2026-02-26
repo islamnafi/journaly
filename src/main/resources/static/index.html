@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Journaly</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #000000;
+            --surface-color: #111111;
+            --surface-hover: #1a1a1a;
+            --accent-color: #FFD700;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+        }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 {
+            color: var(--accent-color);
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid var(--surface-color);
+            padding-bottom: 1rem;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            background: var(--surface-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+        }
+
+        input, textarea {
+            background: var(--bg-color);
+            border: 1px solid #333;
+            color: var(--text-primary);
+            padding: 1rem;
+            font-family: inherit;
+            font-size: 1rem;
+            border-radius: 4px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, textarea:focus {
+            border-color: var(--accent-color);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: var(--bg-color);
+            border: none;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            border-radius: 4px;
+            transition: transform 0.1s, box-shadow 0.3s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+        }
+
+        .entry-card {
+            background: var(--surface-color);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            transition: background 0.3s;
+            border-top: 1px solid #333;
+        }
+
+        .entry-card:hover {
+            background: var(--surface-hover);
+        }
+
+        .entry-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent-color);
+            margin: 0 0 0.5rem 0;
+        }
+
+        .entry-date {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .entry-content {
+            line-height: 1.6;
+            margin: 0 0 1.5rem 0;
+        }
+
+        /* NEW STYLES FOR EDIT/DELETE BUTTONS */
+        .card-actions {
+            display: flex;
+            gap: 0.5rem;
+            border-top: 1px solid #333;
+            padding-top: 1rem;
+        }
+
+        .btn-small {
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            background: transparent;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        .btn-small:hover {
+            background: var(--accent-color);
+            color: var(--bg-color);
+            box-shadow: none;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Journaly</h1>
+
+    <div class="input-group">
+        <input type="text" id="titleInput" placeholder="ENTER TITLE..." autocomplete="off">
+        <textarea id="contentInput" placeholder="What's on your mind?"></textarea>
+        <button id="submitBtn" onclick="submitEntry()">Save Entry</button>
+    </div>
+
+    <div id="entriesContainer">
+    </div>
+</div>
+
+<script>
+    const API_URL = '/api/journal';
+
+    // NEW: Global variable to track if we are editing an existing entry
+    let currentEditId = null;
+
+    window.onload = fetchEntries;
+
+    async function fetchEntries() {
+        try {
+            const response = await fetch(API_URL);
+            const entries = await response.json();
+            renderEntries(entries);
+        } catch (error) {
+            console.error("Error fetching entries:", error);
+        }
+    }
+
+    // MODIFIED: This function now handles BOTH saving new entries and updating existing ones
+    async function submitEntry() {
+        const titleElement = document.getElementById('titleInput');
+        const contentElement = document.getElementById('contentInput');
+
+        const entryData = {
+            title: titleElement.value,
+            content: contentElement.value
+        };
+
+        if (!entryData.title || !entryData.content) return;
+
+        // Decide whether to POST (create) or PUT (update)
+        const httpMethod = currentEditId ? 'PUT' : 'POST';
+        const requestUrl = currentEditId ? `${API_URL}/${currentEditId}` : API_URL;
+
+        try {
+            const response = await fetch(requestUrl, {
+                method: httpMethod,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(entryData)
+            });
+
+            if (response.ok) {
+                // Reset the form back to default "Create" mode
+                titleElement.value = '';
+                contentElement.value = '';
+                currentEditId = null;
+                document.getElementById('submitBtn').innerText = 'Save Entry';
+
+                fetchEntries();
+            }
+        } catch (error) {
+            console.error("Error submitting entry:", error);
+        }
+    }
+
+    // NEW: Function to prepare the form for editing
+    function prepareEdit(id, title, content) {
+        document.getElementById('titleInput').value = title;
+        document.getElementById('contentInput').value = content;
+        currentEditId = id;
+        document.getElementById('submitBtn').innerText = 'Update Entry';
+        window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll back to top
+    }
+
+    // NEW: Function to delete an entry
+    async function deleteEntry(id) {
+        if (!confirm("Are you sure you want to delete this entry?")) return;
+
+        try {
+            const response = await fetch(`${API_URL}/${id}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                fetchEntries();
+            }
+        } catch (error) {
+            console.error("Error deleting entry:", error);
+        }
+    }
+
+    // MODIFIED: Now injects the Edit and Delete buttons into the HTML
+    function renderEntries(entries) {
+        const container = document.getElementById('entriesContainer');
+        container.innerHTML = '';
+
+        entries.reverse().forEach(entry => {
+            const dateString = new Date(entry.createdAt).toLocaleString();
+
+            // Escape quotes in text so they don't break the HTML onclick attributes
+            const safeTitle = entry.title.replace(/'/g, "\\'");
+            const safeContent = entry.content.replace(/'/g, "\\'");
+
+            const card = document.createElement('div');
+            card.className = 'entry-card';
+            card.innerHTML = `
+                    <h2 class="entry-title">${entry.title}</h2>
+                    <div class="entry-date">${dateString}</div>
+                    <p class="entry-content">${entry.content}</p>
+                    <div class="card-actions">
+                        <button class="btn-small" onclick="prepareEdit(${entry.id}, '${safeTitle}', '${safeContent}')">Edit</button>
+                        <button class="btn-small" onclick="deleteEntry(${entry.id})">Delete</button>
+                    </div>
+                `;
+
+            container.appendChild(card);
+        });
+    }
+</script>
+</body>
+</html>

@@ -28,6 +28,20 @@ public class JournalEntryService {
         return journalEntryRepository.findById(id);
     }
 
+    public JournalEntry updateEntry(Long id, JournalEntry newEntryData) {
+        Optional<JournalEntry> existingEntryOptional = journalEntryRepository.findById(id);
+
+        if (existingEntryOptional.isPresent()) {
+            JournalEntry existingEntry = existingEntryOptional.get();
+            existingEntry.setTitle(newEntryData.getTitle());
+            existingEntry.setContent(newEntryData.getContent());
+            // Notice we intentionally do NOT update the 'createdAt' timestamp
+
+            return journalEntryRepository.save(existingEntry);
+        }
+        return null;
+    }
+
     public void deleteEntryById(Long id) {
         journalEntryRepository.deleteById(id);
     }
